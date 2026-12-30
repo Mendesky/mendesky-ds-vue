@@ -15,6 +15,7 @@ let counter = 0;
 import '@mendesky/ds/styles/components/dialog.scss';
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import DsButton from '../button/DsButton.vue';
+import { isImeKey } from '../../overlay/ime-key';
 import { modalStack } from '../../overlay/modal-stack';
 import { createFocusTrap, type FocusTrap } from '../../overlay/focus-trap';
 
@@ -59,6 +60,8 @@ const dialogId = `dialog-${++counter}`;
 
 function onKeydown(event: KeyboardEvent): void {
   if (event.key !== 'Escape') return;
+  // 用輸入法選字時按 Esc 是取消選字，不關對話框
+  if (isImeKey(event)) return;
   if (!props.isOpen) return;
   if (!modalStack.isTopmost(dialogId)) return;
   event.preventDefault();

@@ -134,6 +134,10 @@ describe('DsDialog — 鍵盤與焦點', () => {
     await nextTick();
     vm.b = true;
     await nextTick();
+    for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, ...init }));
+    }
+    expect(vm.log, '用輸入法選字時按 Esc 不關').toEqual([]);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(vm.log).toEqual(['B']);
     vm.b = false;
