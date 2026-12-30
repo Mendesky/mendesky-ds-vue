@@ -85,7 +85,7 @@ export const buttonDoc: ComponentApi = {
       name: 'disabledMessage',
       type: 'string | string[]',
       default: '[]',
-      desc: 'clickableWhenDisabled=true 且 disabled=true 時，點擊按鈕上方顯示的 tooltip 訊息。單條傳 string，多條傳 string[]（以 bullet list 呈現）。',
+      desc: 'clickableWhenDisabled=true 且 disabled=true 時，點擊按鈕上方顯示的 tooltip 訊息。單條傳 string，多條傳 string[]（以 bullet list 呈現）。報讀軟體不用點，移到按鈕就念出來（aria-describedby）。',
     },
     {
       name: 'ariaLabel',

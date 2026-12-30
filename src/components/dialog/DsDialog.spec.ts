@@ -81,16 +81,82 @@ describe('DsDialog — 按鈕', () => {
     expect(cancel.getAttribute('aria-disabled')).toBe('true');
     cancel.focus();
     expect(document.activeElement).toBe(cancel);
+    expect(document.getElementById(cancel.getAttribute('aria-describedby')!)!.textContent).toBe('處理中，完成後才能關閉');
     cancel.click();
     esc();
     await nextTick();
     expect(wrapper.emitted('cancel')).toBeUndefined();
+    expect(document.querySelector('.ds-form-error')!.textContent).toContain('處理中，完成後才能關閉');
     await wrapper.setProps({ loading: false });
     expect(cancel.getAttribute('aria-disabled')).toBeNull();
     esc();
     cancel.click();
     expect(wrapper.emitted('cancel')).toHaveLength(2);
   });
+
+  it('退場動畫中再點確認、取消都不送出', async () => {
+    wrapper = mount(DsDialog, { props: { isOpen: true }, attachTo: document.body });
+    await wrapper.setProps({ isOpen: false });
+    buttons().forEach((b) => b.querySelector('button')!.click());
+    expect(wrapper.emitted('confirm')).toBeUndefined();
+    expect(wrapper.emitted('cancel')).toBeUndefined();
+  });
+
+  it('讀取中按下空白鍵、結束後才放開：不送出 cancel；放開再按才送出', async () => {
+    wrapper = mount(DsDialog, { props: { isOpen: true, loading: true }, attachTo: document.body });
+    await wait(0);
+    buttons()[0].querySelector('button')!.focus();
+    await userEvent.keyboard('[Space>]');
+    await wrapper.setProps({ loading: false });
+    await userEvent.keyboard('[/Space]');
+    expect(wrapper.emitted('cancel')).toBeUndefined();
+    await wait(10);
+    await userEvent.keyboard('[Space]');
+    expect(wrapper.emitted('cancel')).toHaveLength(1);
+  });
+
+  it('按鈕上按住 Enter、空白鍵：連發都擋掉（瀏覽器不會再點一次）；第一下不擋', async () => {
+    wrapper = mount(DsDialog, { props: { isOpen: true, loading: true }, attachTo: document.body });
+    const press = (key: string, repeat: boolean) => {
+      const e = new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });
+      buttons()[0].querySelector('button')!.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    for (const loading of [true, false]) {
+      await wrapper.setProps({ loading });
+      for (const key of ['Enter', ' ']) {
+        expect(press(key, true), `${key} 連發`).toBe(true);
+        expect(press(key, false), `${key} 第一下`).toBe(false);
+      }
+    }
+  });
+
+  for (const startLoading of [false, true]) {
+    it(`只有確認鈕、${startLoading ? '打開時就是讀取中' : '讀取中'}：焦點留在對話框裡，Tab 走不出去；結束後回到確認鈕`, async () => {
+      const behind = document.createElement('button');
+      behind.textContent = '後面的按鈕';
+      document.body.appendChild(behind);
+      try {
+        wrapper = mount(DsDialog, { props: { isOpen: true, showCancel: false, loading: startLoading }, attachTo: document.body });
+        await wait(0);
+        if (!startLoading) {
+          expect(document.activeElement).toBe(buttons()[0].querySelector('button'));
+          await wrapper.setProps({ loading: true });
+        }
+        await wait(50);
+        expect(card()!.contains(document.activeElement)).toBe(true);
+        for (let i = 0; i < 4; i++) {
+          await userEvent.tab({ shift: i > 1 });
+          expect(card()!.contains(document.activeElement), `第 ${i + 1} 次 Tab`).toBe(true);
+        }
+        await wrapper.setProps({ loading: false });
+        await wait(0);
+        expect(document.activeElement).toBe(buttons()[0].querySelector('button'));
+      } finally {
+        behind.remove();
+      }
+    });
+  }
 
   it('按住 Esc 的連發不送出 cancel，放開再按才送出', async () => {
     wrapper = mount(DsDialog, { props: { isOpen: true }, attachTo: document.body });

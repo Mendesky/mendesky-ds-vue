@@ -17,7 +17,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import DsButton from '../button/DsButton.vue';
 import { isImeKey } from '../../overlay/ime-key';
 import { modalStack } from '../../overlay/modal-stack';
-import { createFocusTrap, type FocusTrap } from '../../overlay/focus-trap';
+import { createFocusTrap, tabbables, type FocusTrap } from '../../overlay/focus-trap';
 
 defineOptions({ inheritAttrs: false });
 
@@ -71,10 +71,68 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 /** 讀取中整個鎖住：請求已經送出，關掉也擋不住它（本體 modal.dismissal 的 savingLocked） */
+const LOCKED_REASON = '處理中，完成後才能關閉';
+
 function onCancel(): void {
-  if (props.loading) return;
+  if (props.loading || isClosing.value || ignoreClick) return;
   emit('cancel');
 }
+
+function onConfirm(): void {
+  // 退場動畫中按鈕還在畫面上，再點一次不能再送
+  if (isClosing.value || ignoreClick) return;
+  emit('confirm');
+}
+
+/*
+ * 按鈕上按住不放的 Enter、空白鍵：讀取中按下、讀取結束時還按著，不能接著送出 cancel 或 confirm。
+ * - Enter 每次連發都會點一次：連發一律擋掉，放開再按才算。
+ * - 空白鍵放開時才點：讀取中按下的那一次，放開時讀取已經結束的話不算。
+ */
+let spaceDownWhileLocked = false;
+let ignoreClick = false;
+
+function onActionKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  if (event.repeat) {
+    event.preventDefault();
+    return;
+  }
+  if (event.key === ' ') spaceDownWhileLocked = props.loading;
+}
+
+function onActionKeyup(event: KeyboardEvent): void {
+  if (event.key !== ' ' || !spaceDownWhileLocked) return;
+  spaceDownWhileLocked = false;
+  if (props.loading) return;
+  // 點擊緊接在這次放開之後送出，擋掉那一下就恢復
+  ignoreClick = true;
+  setTimeout(() => (ignoreClick = false));
+}
+
+/*
+ * 讀取中的確認鈕是原生停用，焦點原本在上面的話會掉到頁面，再按 Tab 會走到對話框後面。
+ * 焦點掉了就先放在卡片上，讀取結束再還給原本的按鈕。
+ */
+let focusBeforeLock: HTMLElement | null = null;
+watch(
+  () => props.loading,
+  async (loading) => {
+    const card = cardEl.value;
+    if (!card) return;
+    const active = document.activeElement as HTMLElement | null;
+    await nextTick();
+    if (!props.isOpen || cardEl.value !== card) return;
+    if (loading) {
+      if (!active || !card.contains(active) || !active.matches(':disabled')) return;
+      focusBeforeLock = active;
+      card.focus();
+    } else {
+      if (document.activeElement === card) (focusBeforeLock ?? tabbables(card)[0])?.focus();
+      focusBeforeLock = null;
+    }
+  },
+);
 
 watch(
   () => props.isOpen,
@@ -132,6 +190,8 @@ onBeforeUnmount(() => {
           aria-modal="true"
           :aria-labelledby="`${dialogId}-title`"
           :aria-describedby="`${dialogId}-content`"
+          tabindex="-1"
+          style="outline: none"
         >
           <div class="dialog-wrapper">
             <!-- Header：圖示＋標題＋分隔線 -->
@@ -153,7 +213,7 @@ onBeforeUnmount(() => {
             <div :id="`${dialogId}-content`" class="dialog-content">{{ content }}</div>
 
             <!-- Actions -->
-            <div class="dialog-actions">
+            <div class="dialog-actions" @keydown="onActionKeydown" @keyup="onActionKeyup">
               <DsButton
                 v-if="showCancel"
                 variant="elevated"
@@ -161,7 +221,7 @@ onBeforeUnmount(() => {
                 :full-width="true"
                 :disabled="loading"
                 :clickable-when-disabled="true"
-                disabled-message="處理中，完成後才能關閉"
+                :disabled-message="LOCKED_REASON"
                 style="flex: 1"
                 @btn-click="onCancel"
               />
@@ -174,7 +234,7 @@ onBeforeUnmount(() => {
                 :full-width="true"
                 :loading="loading"
                 style="flex: 1"
-                @btn-click="emit('confirm')"
+                @btn-click="onConfirm"
               />
               <DsButton
                 v-if="propClass === 'Normal'"
@@ -184,7 +244,7 @@ onBeforeUnmount(() => {
                 :full-width="true"
                 :loading="loading"
                 style="flex: 1"
-                @btn-click="emit('confirm')"
+                @btn-click="onConfirm"
               />
             </div>
           </div>

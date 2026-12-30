@@ -49,7 +49,8 @@ export function createFocusTrap(container: HTMLElement): FocusTrap {
     anchor.className = 'ds-focus-trap-anchor';
     anchor.addEventListener('focus', () => {
       const list = tabbables(container);
-      (toLast ? list[list.length - 1] : list[0])?.focus();
+      // 沒有能停的元素（例如唯一的按鈕停用中）：焦點留在區域本身（要有 tabindex="-1"），不跑到區域外
+      ((toLast ? list[list.length - 1] : list[0]) ?? container).focus();
     });
     return anchor;
   };
@@ -62,7 +63,7 @@ export function createFocusTrap(container: HTMLElement): FocusTrap {
       container.before(start);
       container.after(end);
       anchors = [start, end];
-      tabbables(container)[0]?.focus();
+      (tabbables(container)[0] ?? container).focus();
     },
     deactivate() {
       anchors.forEach((a) => a.remove());
