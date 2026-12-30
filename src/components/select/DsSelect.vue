@@ -28,6 +28,7 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue
 import DsIcon from '../icon/DsIcon.vue';
 import DsSelectPanel from './DsSelectPanel.vue';
 import { vErrorTooltip } from '../../directives/error-tooltip';
+import { isImeKey } from '../../overlay/ime-key';
 import { positioning, type PortalOverlayRef } from '../../overlay/positioning';
 
 const props = withDefaults(
@@ -147,10 +148,9 @@ function onInput(e: Event): void {
 let openedBySpace = false;
 
 function onKeydown(e: KeyboardEvent): void {
-  // 用注音、拼音選字中的按鍵（Enter 確定、↑↓ 挑字、Esc 取消）是給輸入法的，清單不處理。
-  // Safari 確定選字的 Enter 已經不算選字中，只看得出 keyCode 229，兩個都要看。
+  // 用注音、拼音選字中的按鍵是給輸入法的，清單不處理。
   // Enter、Esc 不往外傳：外層的表單會誤送出、對話框會跟著關（有的瀏覽器選字時 key 是 "Process"，所以看 code）
-  if (e.isComposing || e.keyCode === 229) {
+  if (isImeKey(e)) {
     if (['Escape', 'Enter'].includes(e.key) || ['Escape', 'Enter', 'NumpadEnter'].includes(e.code)) e.stopPropagation();
     return;
   }
@@ -180,6 +180,12 @@ function onKeydown(e: KeyboardEvent): void {
       if (e.key === ' ' && props.searchable && isOpen.value) {
         if (e.repeat && openedBySpace) e.preventDefault();
         else openedBySpace = false;
+        break;
+      }
+      // 按住不放的連發不算再按一次：不然按住 Enter 會打開清單又馬上選到第一項
+      if (e.repeat) {
+        e.preventDefault();
+        e.stopPropagation();
         break;
       }
       if (isOpen.value) {

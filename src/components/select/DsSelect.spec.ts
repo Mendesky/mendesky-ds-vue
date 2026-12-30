@@ -156,6 +156,25 @@ describe('DsSelect — 操作', () => {
     expect(trigger().text()).toBe('韓國');
   });
 
+  for (const key of ['Enter', ' ']) {
+    it(`${key === ' ' ? '空白鍵' : key}：關著時打開清單，按住的連發不會接著選定；放開再按才選定`, async () => {
+      const press = async (repeat = false) => {
+        const e = new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });
+        trigger().element.dispatchEvent(e);
+        await settle();
+        return e;
+      };
+      await press();
+      expect((await press(true)).defaultPrevented).toBe(true);
+      await press(true);
+      expect(panel()).not.toBeNull();
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+      await press();
+      expect(wrapper.emitted('update:modelValue')).toEqual([['tw']]);
+      expect(panel()).toBeNull();
+    });
+  }
+
   it('Esc 關閉面板、不改值', async () => {
     await trigger().trigger('keydown', { key: 'ArrowDown' });
     await settle();

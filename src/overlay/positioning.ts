@@ -1,4 +1,5 @@
 import { watch } from 'vue';
+import { isImeKey } from './ime-key';
 import { modalStack } from './modal-stack';
 
 /*
@@ -422,7 +423,8 @@ export class PortalPositioning {
   };
 
   private readonly onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape') return;
+    // 用輸入法選字時按 Esc 是取消選字，不關浮層
+    if (e.key !== 'Escape' || isImeKey(e)) return;
     // 只關 topmost：找最後一個（latest attached）closeOnEscape ref
     const candidates = Array.from(this.refs).filter(r => r.isCloseOnEscape);
     const topmost = candidates[candidates.length - 1];
