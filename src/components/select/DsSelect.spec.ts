@@ -172,6 +172,8 @@ describe('DsSelect — 操作', () => {
       await press();
       expect(wrapper.emitted('update:modelValue')).toEqual([['tw']]);
       expect(panel()).toBeNull();
+      await press(true);
+      expect(panel(), '選完後還按著，不會再打開').toBeNull();
     });
   }
 
@@ -227,6 +229,20 @@ describe('DsSelect — 操作', () => {
     await input.trigger('input');
     await settle();
     expect(panel()!.querySelector('.panel-empty')!.textContent!.trim()).toBe('無符合結果');
+  });
+
+  it('searchable：按住 Enter 只打開清單，連發不選定、不關清單', async () => {
+    await wrapper.setProps({ searchable: true });
+    const input = wrapper.find('input').element as HTMLInputElement;
+    const press = async (repeat = false) => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true }));
+      await settle();
+    };
+    await press();
+    await press(true);
+    await press(true);
+    expect(panel()).not.toBeNull();
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
   });
 
   it('searchable：清單開著時空白鍵是打字，不選定、不關清單；關著時照舊打開清單，按住的連發不打進去', async () => {

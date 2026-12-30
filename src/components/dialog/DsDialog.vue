@@ -65,6 +65,14 @@ function onKeydown(event: KeyboardEvent): void {
   if (!props.isOpen) return;
   if (!modalStack.isTopmost(dialogId)) return;
   event.preventDefault();
+  // 按住不放的連發不算再按一次：對話框裡的下拉用 Esc 收起後還按著，不能接著關對話框
+  if (event.repeat) return;
+  onCancel();
+}
+
+/** 讀取中整個鎖住：請求已經送出，關掉也擋不住它（本體 modal.dismissal 的 savingLocked） */
+function onCancel(): void {
+  if (props.loading) return;
   emit('cancel');
 }
 
@@ -116,7 +124,15 @@ onBeforeUnmount(() => {
         <div class="dialog-backdrop" :class="{ 'dialog-backdrop--leaving': isClosing }"></div>
 
         <!-- Dialog Card -->
-        <div ref="cardEl" class="dialog-card" :class="{ 'dialog-card--leaving': isClosing }" role="dialog" aria-modal="true">
+        <div
+          ref="cardEl"
+          class="dialog-card"
+          :class="{ 'dialog-card--leaving': isClosing }"
+          role="dialog"
+          aria-modal="true"
+          :aria-labelledby="`${dialogId}-title`"
+          :aria-describedby="`${dialogId}-content`"
+        >
           <div class="dialog-wrapper">
             <!-- Header：圖示＋標題＋分隔線 -->
             <div class="dialog-header-section">
@@ -128,13 +144,13 @@ onBeforeUnmount(() => {
                     <path d="M12 12.5v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
                   </svg>
                 </span>
-                <span class="dialog-header-title">{{ header }}</span>
+                <span :id="`${dialogId}-title`" class="dialog-header-title">{{ header }}</span>
               </div>
               <div class="dialog-divider"></div>
             </div>
 
             <!-- Content -->
-            <div class="dialog-content">{{ content }}</div>
+            <div :id="`${dialogId}-content`" class="dialog-content">{{ content }}</div>
 
             <!-- Actions -->
             <div class="dialog-actions">
@@ -143,8 +159,11 @@ onBeforeUnmount(() => {
                 variant="elevated"
                 :text="cancelText"
                 :full-width="true"
+                :disabled="loading"
+                :clickable-when-disabled="true"
+                disabled-message="處理中，完成後才能關閉"
                 style="flex: 1"
-                @btn-click="emit('cancel')"
+                @btn-click="onCancel"
               />
               <DsButton
                 v-if="propClass === 'Warning'"

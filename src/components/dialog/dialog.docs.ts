@@ -52,7 +52,7 @@ export const dialogDoc: ComponentApi = {
       name: 'loading',
       type: 'boolean',
       default: 'false',
-      desc: '確認按鈕顯示 loading spinner（API 飛行中），同時 disabled；取消按鈕不受影響',
+      desc: '讀取中（API 飛行中）整個對話框鎖住：確認按鈕顯示 loading spinner、點了沒有作用；取消按鈕停用，點了顯示「處理中，完成後才能關閉」；按 Esc 也不送出 cancel。請求成功、失敗都要設回 false，不然關不掉',
     },
     {
       name: '@cancel',

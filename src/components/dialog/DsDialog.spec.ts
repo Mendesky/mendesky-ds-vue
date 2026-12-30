@@ -73,6 +73,41 @@ describe('DsDialog — 按鈕', () => {
     expect(wrapper.emitted('confirm')).toHaveLength(1);
   });
 
+  it('loading：取消鈕停用但焦點停得到，點擊、Esc 都不送出 cancel；結束後恢復', async () => {
+    wrapper = mount(DsDialog, { props: { isOpen: true, loading: true }, attachTo: document.body });
+    const cancel = buttons()[0].querySelector('button') as HTMLButtonElement;
+    const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(cancel.disabled).toBe(false);
+    expect(cancel.getAttribute('aria-disabled')).toBe('true');
+    cancel.focus();
+    expect(document.activeElement).toBe(cancel);
+    cancel.click();
+    esc();
+    await nextTick();
+    expect(wrapper.emitted('cancel')).toBeUndefined();
+    await wrapper.setProps({ loading: false });
+    expect(cancel.getAttribute('aria-disabled')).toBeNull();
+    esc();
+    cancel.click();
+    expect(wrapper.emitted('cancel')).toHaveLength(2);
+  });
+
+  it('按住 Esc 的連發不送出 cancel，放開再按才送出', async () => {
+    wrapper = mount(DsDialog, { props: { isOpen: true }, attachTo: document.body });
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', repeat: true, bubbles: true }));
+    expect(wrapper.emitted('cancel')).toBeUndefined();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', repeat: true, bubbles: true }));
+    expect(wrapper.emitted('cancel')).toHaveLength(1);
+  });
+
+  it('報讀名稱是標題、說明是內容', () => {
+    wrapper = mount(DsDialog, { props: { isOpen: true, header: '刪除項目', content: '刪除後無法復原。' }, attachTo: document.body });
+    const text = (attr: string) => document.getElementById(card()!.getAttribute(attr)!)!.textContent;
+    expect(text('aria-labelledby')).toBe('刪除項目');
+    expect(text('aria-describedby')).toBe('刪除後無法復原。');
+  });
+
   it('loading：確認鈕顯示讀取中、點擊無效', async () => {
     wrapper = mount(DsDialog, { props: { isOpen: true, loading: true }, attachTo: document.body });
     expect(buttons()[1].querySelector('.btn__spinner')).not.toBeNull();
