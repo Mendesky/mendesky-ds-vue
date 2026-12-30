@@ -209,6 +209,62 @@ describe('DsSelect — 操作', () => {
     await settle();
     expect(panel()!.querySelector('.panel-empty')!.textContent!.trim()).toBe('無符合結果');
   });
+
+  it('searchable：清單開著時空白鍵是打字，不選定、不關清單；關著時照舊打開清單，按住的連發不打進去', async () => {
+    await wrapper.setProps({ searchable: true });
+    const input = wrapper.find('input.select-field');
+    const press = async (init: KeyboardEventInit) => {
+      const e = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+      input.element.dispatchEvent(e);
+      await settle();
+      return e;
+    };
+    expect((await press({ key: ' ' })).defaultPrevented).toBe(true);
+    expect(panel()).not.toBeNull();
+    expect((await press({ key: ' ', repeat: true })).defaultPrevented).toBe(true);
+    expect((await press({ key: ' ' })).defaultPrevented).toBe(false);
+    expect((await press({ key: ' ', repeat: true })).defaultPrevented).toBe(false);
+    expect(panel()).not.toBeNull();
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+  });
+
+  for (const [name, init] of [['選字中', { isComposing: true }], ['Safari 確定選字（只有 keyCode 229）', { keyCode: 229 }]] as Array<[string, KeyboardEventInit]>) {
+    it(`searchable：${name}的按鍵交給輸入法，清單和打的字都留著`, async () => {
+      await wrapper.setProps({ searchable: true });
+      const input = wrapper.find('input.select-field');
+      const el = input.element as HTMLInputElement;
+      el.focus();
+      el.value = '韓';
+      await input.trigger('input');
+      await input.trigger('keydown', { key: 'ArrowDown' });
+      await settle();
+      expect(active()).toBe('韓國');
+      for (const key of ['Enter', 'ArrowDown', 'ArrowUp', 'Tab', ' ', 'Escape']) {
+        const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+        el.dispatchEvent(e);
+        await settle();
+        expect(e.defaultPrevented, key).toBe(false);
+        expect(panel(), key).not.toBeNull();
+        expect(el.value, key).toBe('韓');
+        expect(document.activeElement, key).toBe(el);
+        expect(wrapper.emitted('update:modelValue'), key).toBeUndefined();
+      }
+      const outer: string[] = [];
+      const listen = (e: KeyboardEvent) => outer.push(e.code);
+      document.addEventListener('keydown', listen);
+      try {
+        for (const [key, code] of [['Enter', 'Enter'], ['Escape', 'Escape'], ['Process', 'Enter'], ['Process', 'Escape']]) {
+          el.dispatchEvent(new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true, ...init }));
+        }
+      } finally {
+        document.removeEventListener('keydown', listen);
+      }
+      expect(outer, 'Enter、Esc 不往外傳').toEqual([]);
+      await input.trigger('keydown', { key: 'Enter' });
+      await settle();
+      expect(wrapper.emitted('update:modelValue')).toEqual([['kr']]);
+    });
+  }
 });
 
 // 行為比對（scripts/compare/behavior.mjs）抓到的差異：選項很多時按 ↑ 開啟，
