@@ -21,7 +21,7 @@ export interface BtnLabelConfig {
  * 沒有 text 時顯示預設插槽的內容（例如要放粗體字的按鈕）。
  */
 import '@mendesky/ds/styles/components/button.scss';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, useId, watch } from 'vue';
 import DsIcon, { type IconSize } from '../icon/DsIcon.vue';
 import DsLabel from '../label/DsLabel.vue';
 import { vErrorTooltip } from '../../directives/error-tooltip';
@@ -127,6 +127,12 @@ const disabledTooltip = computed<string | string[]>(() => {
   return props.disabledMessage;
 });
 
+/** 報讀用的停用原因：畫面上點了才顯示，報讀軟體移到按鈕時就從 aria-describedby 念出來 */
+const reasonId = `ds-button-reason-${useId()}`;
+const reason = computed(() =>
+  props.clickableWhenDisabled && props.disabled && !props.loading ? [props.disabledMessage].flat().filter(Boolean).join('；') : '',
+);
+
 function onClick(): void {
   if (props.loading) return;
   if (props.disabled) {
@@ -148,6 +154,7 @@ function onClick(): void {
       :class="[sizeClass, variantClass, fullWidth ? 'btn--full' : '', loading ? 'btn--loading' : '', description ? 'btn--has-desc' : '']"
       :disabled="(disabled && !clickableWhenDisabled) || loading"
       :aria-disabled="clickableWhenDisabled && disabled ? 'true' : undefined"
+      :aria-describedby="reason ? reasonId : undefined"
       :aria-label="ariaLabel || undefined"
       :aria-pressed="ariaPressed ?? undefined"
       :aria-current="ariaCurrent ?? undefined"
@@ -168,5 +175,7 @@ function onClick(): void {
       <DsIcon v-if="!loading && rightIcon" :name="rightIcon" :size="iconSizeStr" style="color: currentColor; flex-shrink: 0" />
       <span v-if="!loading && shortcut" class="btn__shortcut">{{ shortcut }}</span>
     </button>
+    <!-- 放在按鈕外面：按鈕裡的字會被算進名稱。hidden 的內容 aria-describedby 照樣讀得到 -->
+    <span v-if="reason" :id="reasonId" hidden>{{ reason }}</span>
   </span>
 </template>

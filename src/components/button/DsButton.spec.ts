@@ -54,6 +54,19 @@ describe('DsButton — 停用但可點（clickableWhenDisabled）', () => {
     expect(wrapper.emitted('btnClick')).toBeUndefined();
   });
 
+  it('停用原因接在 aria-describedby，不用點就讀得到、不算進名稱；重新啟用後拿掉', async () => {
+    wrapper = mount(DsButton, {
+      props: { text: '送出', disabled: true, clickableWhenDisabled: true, disabledMessage: ['請先填寫名稱', '請先選擇日期'] },
+      attachTo: document.body,
+    });
+    const reason = document.getElementById(btn(wrapper).getAttribute('aria-describedby')!)!;
+    expect(reason.textContent).toBe('請先填寫名稱；請先選擇日期');
+    expect(reason.getClientRects()).toHaveLength(0);
+    expect(btn(wrapper).textContent!.trim()).toBe('送出');
+    await wrapper.setProps({ disabled: false });
+    expect(btn(wrapper).hasAttribute('aria-describedby')).toBe(false);
+  });
+
   it('第一次點擊後才在按鈕上方顯示 disabledMessage；重新啟用後收起', async () => {
     wrapper = mount(DsButton, {
       props: { text: '送出', disabled: true, clickableWhenDisabled: true, disabledMessage: ['請先填寫名稱', '請先選擇日期'] },

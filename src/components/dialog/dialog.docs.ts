@@ -52,12 +52,12 @@ export const dialogDoc: ComponentApi = {
       name: 'loading',
       type: 'boolean',
       default: 'false',
-      desc: '確認按鈕顯示 loading spinner（API 飛行中），同時 disabled；取消按鈕不受影響',
+      desc: '讀取中（API 飛行中）整個對話框鎖住：確認按鈕顯示 loading spinner、點了沒有作用；取消按鈕停用，點了顯示「處理中，完成後才能關閉」；按 Esc 也不送出 cancel。請求成功、失敗都要設回 false（寫在 finally），請求可能懸著時加逾時：沒設回 false，使用者只能重新整理頁面',
     },
     {
       name: '@cancel',
       type: '() => void',
-      desc: '取消/關閉事件',
+      desc: '取消/關閉事件。按取消鈕或 Esc 送出；按住 Esc、Enter 不放只算一次，放開再按才算下一次（Angular 版只擋讀取中按下的那一次）',
       isOutput: true,
     },
     {
