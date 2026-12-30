@@ -21,6 +21,7 @@ function optionsEqual(a: SelectOption[], b: SelectOption[]): boolean {
  *
  * 面板用 Teleport 掛到 body，用浮層定位貼在觸發框下方（空間不足時翻到上方）；點外面關閉。
  * 鍵盤：↓／↑ 開啟或移動、Enter／空白鍵 開啟或選定、Tab 選定並離開、Esc 關閉。
+ * searchable 的清單開著時，空白鍵是打字；用輸入法選字中的按鍵交給輸入法。
  */
 import '@mendesky/ds/styles/components/select.scss';
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
@@ -142,7 +143,17 @@ function onInput(e: Event): void {
   activeIndex.value = -1;
 }
 
+/** 清單是用空白鍵打開的，而且那一下還沒放開（放開後第一個空白鍵不是連發，就清掉） */
+let openedBySpace = false;
+
 function onKeydown(e: KeyboardEvent): void {
+  // 用注音、拼音選字中的按鍵（Enter 確定、↑↓ 挑字、Esc 取消）是給輸入法的，清單不處理。
+  // Safari 確定選字的 Enter 已經不算選字中，只看得出 keyCode 229，兩個都要看。
+  // Enter、Esc 不往外傳：外層的表單會誤送出、對話框會跟著關（有的瀏覽器選字時 key 是 "Process"，所以看 code）
+  if (e.isComposing || e.keyCode === 229) {
+    if (['Escape', 'Enter'].includes(e.key) || ['Escape', 'Enter', 'NumpadEnter'].includes(e.code)) e.stopPropagation();
+    return;
+  }
   switch (e.key) {
     case 'ArrowDown':
       e.preventDefault();
@@ -164,6 +175,13 @@ function onKeydown(e: KeyboardEvent): void {
       break;
     case 'Enter':
     case ' ':
+      // searchable 開著時，空白鍵是打字（名稱裡有空白的選項才搜得到），交給輸入框。
+      // 用空白鍵打開清單、還按著不放的連發不算打字，吃掉
+      if (e.key === ' ' && props.searchable && isOpen.value) {
+        if (e.repeat && openedBySpace) e.preventDefault();
+        else openedBySpace = false;
+        break;
+      }
       if (isOpen.value) {
         e.preventDefault();
         e.stopPropagation();
@@ -172,6 +190,7 @@ function onKeydown(e: KeyboardEvent): void {
         e.preventDefault();
         e.stopPropagation();
         open();
+        openedBySpace = e.key === ' ';
         if (activeIndex.value === -1) activeIndex.value = 0;
       }
       break;
